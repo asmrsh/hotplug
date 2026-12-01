@@ -1,0 +1,33 @@
+.ifndef HOTPLUG_INC
+.equ HOTPLUG_INC, 1
+
+# HotplugPatch struct size (32 bytes):
+#   +0:  target_addr (8B)
+#   +8:  orig_bytes  (16B, saves 14-byte entry)
+#   +24: active      (8B, 0=inactive, 1=hooked)
+.equ HOTPLUG_PATCH_SIZE, 32
+.equ HOTPLUG_JMP_LEN,    14
+
+# Emit a static on-demand lazy-binding slot in .text.
+# First call invokes resolver(ctx) -> real_fn_addr, patches the 14-byte entry
+# in-place to `jmpq *0(%rip); .quad real_fn_addr`, and tail-calls real_fn_addr
+# with all argument registers preserved. Subsequent calls jump directly.
+.macro HOTPLUG_LAZY_SLOT name, resolver_fn, ctx_val
+.p2align 4
+\name:
+    .byte 0xff, 0x15, 0x08, 0x00, 0x00, 0x00        # callq *8(%rip) -> +14
+    .byte 0x0f, 0x1f, 0x84, 0x00, 0x00, 0x00, 0x00, 0x00  # 8-byte NOP
+    .quad hotplug_lazy_trampoline                   # +14
+    .quad \resolver_fn                              # +22
+    .quad \ctx_val                                  # +30
+.endm
+
+# API (Linux x86_64 System V ABI):
+#   hotplug_hook(rdi=patch, rsi=target_fn, rdx=replacement_fn) -> rax (0 ok, <0 err)
+#   hotplug_restore(rdi=patch)                                 -> rax (0 ok, <0 err)
+#   hotplug_is_active(rdi=patch)                               -> rax (0 or 1)
+#   hotplug_lazy_create(rdi=resolver_fn, rsi=ctx)              -> rax (slot_ptr or 0)
+#   hotplug_lazy_destroy(rdi=slot_ptr)                         -> rax (0 ok, <0 err)
+#   hotplug_lazy_trampoline                                    (internal stub target)
+
+.endif

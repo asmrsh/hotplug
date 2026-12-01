@@ -1,0 +1,15 @@
+[package]
+name = "hotplug"
+version = "0.1.0"
+kind = "lib"
+entry = "src/hotplug.s"
+arch = ["x86_64"]
+os = ["linux"]
+abi = "sysv"
+assembler = "gas"
+symbol_prefix = "hotplug_"
+license = "MIT"
+repository = "https://github.com/asmrsh/hotplug"
+description = "Pure x86_64 GAS assembly seamless hot-reload & on-demand lazy-materialization engine (zero libc)"
+
+[dependencies]
