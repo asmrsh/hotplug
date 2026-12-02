@@ -20,3 +20,7 @@ asmr build
 
 HOTPLUG_LAZY_SLOT my_func, my_resolver, 0x1234
 ```
+
+## Documentation
+
+[Project documentation](https://asmrsh.github.io/hotplug/) is generated from the package manifest and assembly source. Run `asmr docs` to open the same reference locally.
