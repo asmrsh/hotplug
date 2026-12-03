@@ -1,6 +1,6 @@
 [package]
 name = "hotplug"
-version = "0.1.3"
+version = "0.1.4"
 kind = "lib"
 entry = "src/hotplug.s"
 arch = ["x86_64"]
@@ -16,5 +16,6 @@ description = "Pure x86_64 GAS assembly seamless hot-reload & on-demand lazy-mat
 gas-macros = "^0.1.5"
 
 [reuse]
+constant_prefixes = ["HOTPLUG_"]
 split_local_sections = true
 bundle = true
