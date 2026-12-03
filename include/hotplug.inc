@@ -1,12 +1,14 @@
 .ifndef HOTPLUG_INC
 .equ HOTPLUG_INC, 1
 
+.include "gas-macros/equ.inc"
+.include "gas-macros/nop.inc"
+
 # HotplugPatch struct size (32 bytes):
 #   +0:  target_addr (8B)
 #   +8:  orig_bytes  (16B, saves 14-byte entry)
 #   +24: active      (8B, 0=inactive, 1=hooked)
-.equ HOTPLUG_PATCH_SIZE, 32
-.equ HOTPLUG_JMP_LEN,    14
+gas_equ HOTPLUG_, "PATCH_SIZE, 32", "JMP_LEN, 14"
 
 # Emit a static on-demand lazy-binding slot in .text.
 # First call invokes resolver(ctx) -> real_fn_addr, patches the 14-byte entry
@@ -16,7 +18,7 @@
 .p2align 4
 \name:
     .byte 0xff, 0x15, 0x08, 0x00, 0x00, 0x00        # callq *8(%rip) -> +14
-    .byte 0x0f, 0x1f, 0x84, 0x00, 0x00, 0x00, 0x00, 0x00  # 8-byte NOP
+    gas_nop8  # 8-byte NOP
     .quad hotplug_lazy_trampoline                   # +14
     .quad \resolver_fn                              # +22
     .quad \ctx_val                                  # +30

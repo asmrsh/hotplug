@@ -6,30 +6,20 @@
 #   - Full 64-bit address range (works across mmap / >2GB boundaries)
 #   - W^X enforced: pages are flipped RWX only during the 14-byte write, then restored RX.
 
-.equ SYS_MMAP,     9
-.equ SYS_MPROTECT, 10
-.equ SYS_MUNMAP,   11
+.include "gas-macros/equ.inc"
 
-.equ PROT_READ,    1
-.equ PROT_WRITE,   2
-.equ PROT_EXEC,    4
-.equ PROT_RW,      3
-.equ PROT_RX,      5
-.equ PROT_RWX,     7
+gas_enum SYS_, 9, MMAP, MPROTECT, MUNMAP
 
-.equ MAP_PRIVATE,  0x02
-.equ MAP_ANON,     0x20
-.equ MAP_FLAGS,    0x22
+gas_equ PROT_, "READ, 1", "WRITE, 2", "EXEC, 4", "RW, 3", "RX, 5", "RWX, 7"
+
+gas_equ MAP_, "PRIVATE, 0x02", "ANON, 0x20", "FLAGS, 0x22"
 
 .equ PAGE_SIZE,    4096
 .equ PAGE_MASK,    -4096
 .equ EINVAL_NEG,   -22
 
 # HotplugPatch layout (32 bytes):
-.equ HP_TARGET,    0
-.equ HP_ORIG,      8
-.equ HP_ACTIVE,    24
-.equ HP_JMP_LEN,   14
+gas_equ HP_, "TARGET, 0", "ORIG, 8", "ACTIVE, 24", "JMP_LEN, 14"
 
 .section .text
 

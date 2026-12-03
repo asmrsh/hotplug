@@ -18,7 +18,7 @@ jobs:
       - name: Build & Test
         run: |
           asmr build
-          as -I include tests/test_hotplug.s -o build/test_hotplug.o
+          as -I include -I .asmr/include tests/test_hotplug.s -o build/test_hotplug.o
           ld build/test_hotplug.o build/libhotplug.a -o build/test_hotplug
           ./build/test_hotplug
       - name: Safety & Style Check
