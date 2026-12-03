@@ -8,12 +8,11 @@
 
 .include "gas-macros/equ.inc"
 .include "gas-macros/elf.inc"
+.include "gas-macros/mmap.inc"
 
-gas_enum SYS_, 9, MMAP, MPROTECT, MUNMAP
+gas_enum SYS_, 10, MPROTECT, MUNMAP
 
-gas_equ PROT_, "READ, 1", "WRITE, 2", "EXEC, 4", "RW, 3", "RX, 5", "RWX, 7"
-
-gas_equ MAP_, "PRIVATE, 0x02", "ANON, 0x20", "FLAGS, 0x22"
+gas_equ PROT_, "READ, 1", "WRITE, 2", "EXEC, 4", "RX, 5", "RWX, 7"
 
 .equ PAGE_SIZE,    4096
 .equ PAGE_MASK,    -4096
@@ -243,15 +242,7 @@ hotplug_lazy_create:
     movq  %rdi, %r12            # resolver_fn
     movq  %rsi, %r13            # ctx
 
-    # mmap(NULL, 4096, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0)
-    movq  $SYS_MMAP, %rax
-    xorq  %rdi, %rdi
-    movq  $PAGE_SIZE, %rsi
-    movq  $PROT_RW, %rdx
-    movq  $MAP_FLAGS, %r10
-    movq  $-1, %r8
-    xorq  %r9, %r9
-    syscall
+    gas_mmap_rw $PAGE_SIZE
     cmpq  $-4095, %rax
     jae   .Lhlc_fail
     movq  %rax, %r14            # slot_ptr
