@@ -13,4 +13,4 @@ repository = "https://github.com/asmrsh/hotplug"
 description = "Pure x86_64 GAS assembly seamless hot-reload & on-demand lazy-materialization engine (zero libc)"
 
 [dependencies]
-gas-macros = "^0.1.2"
+gas-macros = "^0.1.3"

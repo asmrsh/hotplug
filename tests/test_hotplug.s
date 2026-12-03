@@ -5,19 +5,16 @@
 #   3. Dynamic hotplug_lazy_create / destroy: mmap-allocated slot resolves once, direct-jumps after
 #   4. Invalid/null pointer error codes returned cleanly without crashing
 
+.include "gas-macros/text.inc"
 .include "hotplug/hotplug.inc"
 
 .equ SYS_WRITE, 1
 .equ SYS_EXIT,  60
 
 .section .rodata
-msg_ok:
-    .ascii "✓ hotplug test passed (hot-reload, rollback, static & dynamic lazy-bind)\n"
-.equ msg_ok_len, . - msg_ok
+gas_ascii_len msg_ok, "✓ hotplug test passed (hot-reload, rollback, static & dynamic lazy-bind)\n"
 
-msg_fail:
-    .ascii "✗ hotplug test FAILED\n"
-.equ msg_fail_len, . - msg_fail
+gas_ascii_len msg_fail, "✗ hotplug test FAILED\n"
 
 .section .bss
 .align 8
