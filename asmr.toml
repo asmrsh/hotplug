@@ -13,9 +13,19 @@ repository = "https://github.com/asmrsh/hotplug"
 description = "Pure x86_64 GAS assembly seamless hot-reload & on-demand lazy-materialization engine (zero libc)"
 
 [dependencies]
-gas-macros = "^0.1.5"
+
+[release.dependencies]
+gas-macros = "0.1.9"
 
 [reuse]
 constant_prefixes = ["HOTPLUG_"]
 split_local_sections = true
 bundle = true
+
+[reuse.includes]
+"gas-macros/elf.inc" = [".gas_comdat"]
+"gas-macros/equ.inc" = ["gas_equ", "gas_enum"]
+"gas-macros/mmap.inc" = ["gas_mmap_rw"]
+"gas-macros/nop.inc" = ["gas_nop8"]
+"gas-macros/stack.inc" = ["gas_push", "gas_pop"]
+"gas-macros/text.inc" = ["gas_ascii_len"]
