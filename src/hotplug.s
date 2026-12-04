@@ -21,6 +21,19 @@ gas_equ PROT_, "READ, 1", "WRITE, 2", "EXEC, 4", "RX, 5", "RWX, 7"
 # HotplugPatch layout (32 bytes):
 gas_equ HP_, "TARGET, 0", "ORIG, 8", "ACTIVE, 24", "JMP_LEN, 14"
 
+# Copy bytes into a destination field. Clobbers rcx and al.
+.macro hotplug_copy_bytes dst, src, len, offset=0
+    xorq  %rcx, %rcx
+1:
+    cmpq  \len, %rcx
+    jae   2f
+    movb  (\src,%rcx,1), %al
+    movb  %al, \offset(\dst,%rcx,1)
+    incq  %rcx
+    jmp   1b
+2:
+.endm
+
 .section .text
 
 # Internal: hotplug_sync_icache() — serialize instruction fetch after self-modifying write
@@ -58,15 +71,7 @@ hotplug_write_bytes:
     js    .Lhwb_err
 
     # Copy len bytes from src -> dst
-    xorq  %rcx, %rcx
-.Lhwb_copy:
-    cmpq  %r14, %rcx
-    jae   .Lhwb_copied
-    movb  (%r13,%rcx,1), %al
-    movb  %al, (%r12,%rcx,1)
-    incq  %rcx
-    jmp   .Lhwb_copy
-.Lhwb_copied:
+    hotplug_copy_bytes %r12, %r13, %r14
 
     # Restore W^X: mprotect(page_start, mprotect_len, PROT_READ|PROT_EXEC)
     linux_syscall3 $LINUX_MPROTECT, %r15, (%rsp), $PROT_RX
@@ -126,14 +131,7 @@ hotplug_hook:
 
 .Lhh_save_orig:
     movq  %r13, HP_TARGET(%r12)
-    xorq  %rcx, %rcx
-.Lhh_save_loop:
-    cmpq  $HP_JMP_LEN, %rcx
-    jae   .Lhh_do_write
-    movb  (%r13,%rcx,1), %al
-    movb  %al, HP_ORIG(%r12,%rcx,1)
-    incq  %rcx
-    jmp   .Lhh_save_loop
+    hotplug_copy_bytes %r12, %r13, $HP_JMP_LEN, HP_ORIG
 
 .Lhh_do_write:
     movq  %r13, %rdi

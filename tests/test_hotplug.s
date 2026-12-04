@@ -27,6 +27,24 @@ dyn_resolve_cnt:
 
 .section .text
 
+.macro expect_target expected
+    movq  $3, %rdi
+    movq  $4, %rsi
+    movq  $5, %rdx
+    call  target_fn
+    cmpq  $\expected, %rax
+    jne   .Lfail
+.endm
+
+.macro hook_target replacement
+    leaq  patch_slot(%rip), %rdi
+    leaq  target_fn(%rip), %rsi
+    leaq  \replacement(%rip), %rdx
+    call  hotplug_hook
+    testq %rax, %rax
+    jnz   .Lfail
+.endm
+
 # Target function v1: returns (rdi + rsi + rdx). Padded >= 16 bytes for 14-byte hook.
 .p2align 4
 target_fn:
@@ -99,47 +117,22 @@ dyn_resolver:
 .globl _start
 _start:
     # --- Test 1: Hot-reload v1 -> v2 -> v3 -> restore v1 ---
-    movq  $3, %rdi
-    movq  $4, %rsi
-    movq  $5, %rdx
-    call  target_fn
-    cmpq  $12, %rax             # 3 + 4 + 5 = 12
-    jne   .Lfail
+    expect_target 12  # 3 + 4 + 5 = 12
 
     # Hook target_fn -> repl_v2
-    leaq  patch_slot(%rip), %rdi
-    leaq  target_fn(%rip), %rsi
-    leaq  repl_v2(%rip), %rdx
-    call  hotplug_hook
-    testq %rax, %rax
-    jnz   .Lfail
+    hook_target repl_v2
 
     leaq  patch_slot(%rip), %rdi
     call  hotplug_is_active
     cmpq  $1, %rax
     jne   .Lfail
 
-    movq  $3, %rdi
-    movq  $4, %rsi
-    movq  $5, %rdx
-    call  target_fn
-    cmpq  $17, %rax             # 3 * 4 + 5 = 17
-    jne   .Lfail
+    expect_target 17  # 3 * 4 + 5 = 17
 
     # Re-hook target_fn -> repl_v3 (must preserve original v1 bytes!)
-    leaq  patch_slot(%rip), %rdi
-    leaq  target_fn(%rip), %rsi
-    leaq  repl_v3(%rip), %rdx
-    call  hotplug_hook
-    testq %rax, %rax
-    jnz   .Lfail
+    hook_target repl_v3
 
-    movq  $3, %rdi
-    movq  $4, %rsi
-    movq  $5, %rdx
-    call  target_fn
-    cmpq  $112, %rax            # 3 + 4 + 5 + 100 = 112
-    jne   .Lfail
+    expect_target 112  # 3 + 4 + 5 + 100 = 112
 
     # Restore original target_fn (v1)
     leaq  patch_slot(%rip), %rdi
@@ -152,12 +145,7 @@ _start:
     testq %rax, %rax
     jnz   .Lfail
 
-    movq  $3, %rdi
-    movq  $4, %rsi
-    movq  $5, %rdx
-    call  target_fn
-    cmpq  $12, %rax             # restored to 3 + 4 + 5 = 12
-    jne   .Lfail
+    expect_target 12  # restored to 3 + 4 + 5 = 12
 
     # --- Test 2: Static HOTPLUG_LAZY_SLOT (first call resolves, next 49 direct-jump) ---
     cmpq  $0, static_resolve_cnt(%rip)
