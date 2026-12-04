@@ -24,8 +24,9 @@ bundle = true
 
 [reuse.includes]
 "gas-macros/elf.inc" = [".gas_comdat"]
-"gas-macros/equ.inc" = ["gas_equ", "gas_enum"]
+"gas-macros/equ.inc" = ["gas_equ"]
 "gas-macros/mmap.inc" = ["gas_mmap_rw"]
 "gas-macros/nop.inc" = ["gas_nop8"]
 "gas-macros/stack.inc" = ["gas_push", "gas_pop"]
 "gas-macros/text.inc" = ["gas_ascii_len"]
+"linux/syscall.inc" = ["LINUX_MPROTECT", "LINUX_MUNMAP", "linux_syscall2", "linux_syscall3"]

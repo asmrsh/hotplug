@@ -10,8 +10,7 @@
 .include "gas-macros/equ.inc"
 .include "gas-macros/elf.inc"
 .include "gas-macros/mmap.inc"
-
-gas_enum SYS_, 10, MPROTECT, MUNMAP
+.include "linux/syscall.inc"
 
 gas_equ PROT_, "READ, 1", "WRITE, 2", "EXEC, 4", "RX, 5", "RWX, 7"
 
@@ -54,11 +53,7 @@ hotplug_write_bytes:
     pushq %rcx                  # save mprotect_len
 
     # mprotect(page_start, mprotect_len, PROT_READ|PROT_WRITE|PROT_EXEC)
-    movq  $SYS_MPROTECT, %rax
-    movq  %r15, %rdi
-    movq  %rcx, %rsi
-    movq  $PROT_RWX, %rdx
-    syscall
+    linux_syscall3 $LINUX_MPROTECT, %r15, %rcx, $PROT_RWX
     testq %rax, %rax
     js    .Lhwb_err
 
@@ -74,11 +69,7 @@ hotplug_write_bytes:
 .Lhwb_copied:
 
     # Restore W^X: mprotect(page_start, mprotect_len, PROT_READ|PROT_EXEC)
-    movq  $SYS_MPROTECT, %rax
-    movq  %r15, %rdi
-    movq  (%rsp), %rsi
-    movq  $PROT_RX, %rdx
-    syscall
+    linux_syscall3 $LINUX_MPROTECT, %r15, (%rsp), $PROT_RX
     testq %rax, %rax
     js    .Lhwb_err
 
@@ -251,11 +242,7 @@ hotplug_lazy_create:
     movq  %r13, 30(%r14)
 
     # Flip page to W^X PROT_READ|PROT_EXEC
-    movq  $SYS_MPROTECT, %rax
-    movq  %r14, %rdi
-    movq  $PAGE_SIZE, %rsi
-    movq  $PROT_RX, %rdx
-    syscall
+    linux_syscall3 $LINUX_MPROTECT, %r14, $PAGE_SIZE, $PROT_RX
     testq %rax, %rax
     js    .Lhlc_mprot_fail
 
@@ -264,10 +251,7 @@ hotplug_lazy_create:
     jmp   .Lhlc_done
 
 .Lhlc_mprot_fail:
-    movq  $SYS_MUNMAP, %rax
-    movq  %r14, %rdi
-    movq  $PAGE_SIZE, %rsi
-    syscall
+    linux_syscall2 $LINUX_MUNMAP, %r14, $PAGE_SIZE
 .Lhlc_fail:
     xorq  %rax, %rax
 .Lhlc_done:
@@ -280,7 +264,7 @@ hotplug_lazy_create:
 hotplug_lazy_destroy:
     testq %rdi, %rdi
     jz    .Lhld_einval
-    movq  $SYS_MUNMAP, %rax
+    movq  $LINUX_MUNMAP, %rax
     movq  $PAGE_SIZE, %rsi
     syscall
     ret
