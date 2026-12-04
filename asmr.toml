@@ -1,6 +1,6 @@
 [package]
 name = "hotplug"
-version = "0.1.6"
+version = "0.1.7"
 kind = "lib"
 entry = "src/hotplug.s"
 arch = ["x86_64"]
