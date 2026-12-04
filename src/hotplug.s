@@ -88,11 +88,13 @@ hotplug_write_jmp14:
     addq  $24, %rsp
     ret
 
+.globl hotplug_hook, hotplug_restore, hotplug_is_active, hotplug_lazy_create
+.globl hotplug_lazy_destroy, hotplug_lazy_trampoline
+
 # hotplug_hook(rdi=patch, rsi=target_fn, rdx=replacement_fn) -> rax = 0 ok, <0 -errno
 # Rewrites target_fn entry to jump to replacement_fn. Saves original 14 bytes
 # on first hook (so repeated re-hooks still restore cleanly to original target).
 .gas_comdat hotplug_hook
-.globl hotplug_hook
 hotplug_hook:
     gas_push r12, r13, r14
 
@@ -140,7 +142,6 @@ hotplug_hook:
 # hotplug_restore(rdi=patch) -> rax = 0 ok, <0 -errno
 # Restores the original 14 entry bytes saved by hotplug_hook.
 .gas_comdat hotplug_restore
-.globl hotplug_restore
 hotplug_restore:
     gas_push r12
 
@@ -176,7 +177,6 @@ hotplug_restore:
 
 # hotplug_is_active(rdi=patch) -> rax = 1 if hooked, 0 otherwise
 .gas_comdat hotplug_is_active
-.globl hotplug_is_active
 hotplug_is_active:
     testq %rdi, %rdi
     jz    .Lhia_zero
@@ -189,7 +189,6 @@ hotplug_is_active:
 # hotplug_lazy_create(rdi=resolver_fn, rsi=ctx) -> rax = callable slot ptr (or 0 on failure)
 # Allocates a 4KB page, emits the 38-byte lazy-binding slot, and flips to PROT_READ|PROT_EXEC.
 .gas_comdat hotplug_lazy_create
-.globl hotplug_lazy_create
 hotplug_lazy_create:
     gas_push rbp
     movq  %rsp, %rbp
@@ -242,7 +241,6 @@ hotplug_lazy_create:
 
 # hotplug_lazy_destroy(rdi=slot_ptr) -> rax = 0 ok, <0 -errno
 .gas_comdat hotplug_lazy_destroy
-.globl hotplug_lazy_destroy
 hotplug_lazy_destroy:
     testq %rdi, %rdi
     jz    .Lhld_einval
@@ -259,7 +257,6 @@ hotplug_lazy_destroy:
 # Resolves real target via resolver(ctx), patches slot[0..14) to direct jmp14,
 # restores all GP argument/caller-saved registers, and tail-calls real_fn_addr via `ret`.
 .gas_comdat hotplug_lazy_trampoline
-.globl hotplug_lazy_trampoline
 hotplug_lazy_trampoline:
     # Save all argument + caller-saved GP registers + rbx (10 pushes = 80 bytes -> 16B aligned)
     gas_push rax, rdi, rsi, rdx, rcx, r8, r9, r10, r11, rbx
