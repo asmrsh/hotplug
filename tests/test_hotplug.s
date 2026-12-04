@@ -7,9 +7,8 @@
 
 .include "gas-macros/text.inc"
 .include "hotplug/hotplug.inc"
-
-.equ SYS_WRITE, 1
-.equ SYS_EXIT,  60
+.include "asmr-reuse/std/std_write.inc"
+.include "asmr-reuse/std/std_exit.inc"
 
 .section .rodata
 gas_ascii_len msg_ok, "✓ hotplug test passed (hot-reload, rollback, static & dynamic lazy-bind)\n"
@@ -220,21 +219,9 @@ _start:
     jns   .Lfail
 
     # Pass!
-    movq  $SYS_WRITE, %rax
-    movq  $1, %rdi
-    leaq  msg_ok(%rip), %rsi
-    movq  $msg_ok_len, %rdx
-    syscall
-    movq  $SYS_EXIT, %rax
-    xorq  %rdi, %rdi
-    syscall
+    std_write $1, msg_ok, $msg_ok_len
+    std_exit $0
 
 .Lfail:
-    movq  $SYS_WRITE, %rax
-    movq  $2, %rdi
-    leaq  msg_fail(%rip), %rsi
-    movq  $msg_fail_len, %rdx
-    syscall
-    movq  $SYS_EXIT, %rax
-    movq  $1, %rdi
-    syscall
+    std_write $2, msg_fail, $msg_fail_len
+    std_exit $1
