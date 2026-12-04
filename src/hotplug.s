@@ -6,6 +6,7 @@
 #   - Full 64-bit address range (works across mmap / >2GB boundaries)
 #   - W^X enforced: pages are flipped RWX only during the 14-byte write, then restored RX.
 
+.include "gas-macros/stack.inc"
 .include "gas-macros/equ.inc"
 .include "gas-macros/elf.inc"
 .include "gas-macros/mmap.inc"
@@ -37,10 +38,7 @@ hotplug_sync_icache:
 hotplug_write_bytes:
     pushq %rbp
     movq  %rsp, %rbp
-    pushq %r12
-    pushq %r13
-    pushq %r14
-    pushq %r15
+    gas_push r12, r13, r14, r15
 
     movq  %rdi, %r12            # dst
     movq  %rsi, %r13            # src
@@ -88,12 +86,7 @@ hotplug_write_bytes:
     xorq  %rax, %rax
 
 .Lhwb_err:
-    popq  %rcx
-    popq  %r15
-    popq  %r14
-    popq  %r13
-    popq  %r12
-    popq  %rbp
+    gas_pop rcx, r15, r14, r13, r12, rbp
     ret
 
 # Internal: hotplug_write_jmp14(rdi=slot_addr, rsi=target_fn) -> rax = 0 ok, <0 -errno
@@ -121,9 +114,7 @@ hotplug_write_jmp14:
 hotplug_hook:
     pushq %rbp
     movq  %rsp, %rbp
-    pushq %r12
-    pushq %r13
-    pushq %r14
+    gas_push r12, r13, r14
 
     testq %rdi, %rdi
     jz    .Lhh_einval
@@ -167,10 +158,7 @@ hotplug_hook:
     movq  $EINVAL_NEG, %rax
 
 .Lhh_done:
-    popq  %r14
-    popq  %r13
-    popq  %r12
-    popq  %rbp
+    gas_pop r14, r13, r12, rbp
     ret
 
 # hotplug_restore(rdi=patch) -> rax = 0 ok, <0 -errno
@@ -209,8 +197,7 @@ hotplug_restore:
     movq  $EINVAL_NEG, %rax
 
 .Lhr_done:
-    popq  %r12
-    popq  %rbp
+    gas_pop r12, rbp
     ret
 
 # hotplug_is_active(rdi=patch) -> rax = 1 if hooked, 0 otherwise
@@ -232,9 +219,7 @@ hotplug_is_active:
 hotplug_lazy_create:
     pushq %rbp
     movq  %rsp, %rbp
-    pushq %r12
-    pushq %r13
-    pushq %r14
+    gas_push r12, r13, r14
 
     testq %rdi, %rdi
     jz    .Lhlc_fail
@@ -286,10 +271,7 @@ hotplug_lazy_create:
 .Lhlc_fail:
     xorq  %rax, %rax
 .Lhlc_done:
-    popq  %r14
-    popq  %r13
-    popq  %r12
-    popq  %rbp
+    gas_pop r14, r13, r12, rbp
     ret
 
 # hotplug_lazy_destroy(rdi=slot_ptr) -> rax = 0 ok, <0 -errno
@@ -314,16 +296,7 @@ hotplug_lazy_destroy:
 .globl hotplug_lazy_trampoline
 hotplug_lazy_trampoline:
     # Save all argument + caller-saved GP registers + rbx (10 pushes = 80 bytes -> 16B aligned)
-    pushq %rax
-    pushq %rdi
-    pushq %rsi
-    pushq %rdx
-    pushq %rcx
-    pushq %r8
-    pushq %r9
-    pushq %r10
-    pushq %r11
-    pushq %rbx
+    gas_push rax, rdi, rsi, rdx, rcx, r8, r9, r10, r11, rbx
 
     # 80(%rsp) holds (slot_addr + 6)
     movq  80(%rsp), %rbx
@@ -350,16 +323,7 @@ hotplug_lazy_trampoline:
 
 .Lhlt_done:
     # Restore all saved registers and `ret` directly into target (at 80(%rsp))
-    popq  %rbx
-    popq  %r11
-    popq  %r10
-    popq  %r9
-    popq  %r8
-    popq  %rcx
-    popq  %rdx
-    popq  %rsi
-    popq  %rdi
-    popq  %rax
+    gas_pop rbx, r11, r10, r9, r8, rcx, rdx, rsi, rdi, rax
     ret
 
 hotplug_null_stub:
