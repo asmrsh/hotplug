@@ -26,11 +26,11 @@ gas_equ HP_, "TARGET, 0", "ORIG, 8", "ACTIVE, 24"
 
 # Internal: hotplug_sync_icache() — serialize instruction fetch after self-modifying write
 hotplug_sync_icache:
-    pushq %rbx
+    gas_push rbx
     mfence
     xorl  %eax, %eax
     cpuid
-    popq  %rbx
+    gas_pop rbx
     ret
 
 # Internal: hotplug_write_bytes(rdi=dst, rsi=src, rdx=len) -> rax = 0 ok, <0 -errno
@@ -142,7 +142,7 @@ hotplug_hook:
 .gas_comdat hotplug_restore
 .globl hotplug_restore
 hotplug_restore:
-    pushq %r12
+    gas_push r12
 
     testq %rdi, %rdi
     jz    .Lhr_einval
@@ -171,7 +171,7 @@ hotplug_restore:
     movq  $EINVAL_NEG, %rax
 
 .Lhr_done:
-    popq  %r12
+    gas_pop r12
     ret
 
 # hotplug_is_active(rdi=patch) -> rax = 1 if hooked, 0 otherwise
@@ -191,7 +191,7 @@ hotplug_is_active:
 .gas_comdat hotplug_lazy_create
 .globl hotplug_lazy_create
 hotplug_lazy_create:
-    pushq %rbp
+    gas_push rbp
     movq  %rsp, %rbp
     gas_push r12, r13, r14
 
