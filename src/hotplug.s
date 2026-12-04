@@ -21,19 +21,6 @@ gas_equ PROT_, "READ, 1", "WRITE, 2", "EXEC, 4", "RX, 5", "RWX, 7"
 # HotplugPatch layout (32 bytes):
 gas_equ HP_, "TARGET, 0", "ORIG, 8", "ACTIVE, 24", "JMP_LEN, 14"
 
-# Copy bytes into a destination field. Clobbers rcx and al.
-.macro hotplug_copy_bytes dst, src, len, offset=0
-    xorq  %rcx, %rcx
-1:
-    cmpq  \len, %rcx
-    jae   2f
-    movb  (\src,%rcx,1), %al
-    movb  %al, \offset(\dst,%rcx,1)
-    incq  %rcx
-    jmp   1b
-2:
-.endm
-
 .section .text
 
 # Internal: hotplug_sync_icache() — serialize instruction fetch after self-modifying write
@@ -48,9 +35,7 @@ hotplug_sync_icache:
 # Internal: hotplug_write_bytes(rdi=dst, rsi=src, rdx=len) -> rax = 0 ok, <0 -errno
 # Handles 4KB page alignment (including cross-page writes), flips RWX -> writes -> restores RX.
 hotplug_write_bytes:
-    pushq %rbp
-    movq  %rsp, %rbp
-    gas_push r12, r13, r14, r15
+    gas_push rbx, r12, r13, r14, r15
 
     movq  %rdi, %r12            # dst
     movq  %rsi, %r13            # src
@@ -59,22 +44,24 @@ hotplug_write_bytes:
     # Compute 4KB-aligned page start & total length covering [dst, dst + len)
     movq  %r12, %r15
     andq  $PAGE_MASK, %r15      # page_start
-    leaq  -1(%r12,%r14,1), %rcx # last_byte
-    andq  $PAGE_MASK, %rcx
-    subq  %r15, %rcx
-    addq  $PAGE_SIZE, %rcx      # mprotect_len (4096 or 8192)
-    pushq %rcx                  # save mprotect_len
+    leaq  -1(%r12,%r14,1), %rbx # last_byte
+    andq  $PAGE_MASK, %rbx
+    subq  %r15, %rbx
+    addq  $PAGE_SIZE, %rbx      # mprotect_len (4096 or 8192)
 
     # mprotect(page_start, mprotect_len, PROT_READ|PROT_WRITE|PROT_EXEC)
-    linux_syscall3 $LINUX_MPROTECT, %r15, %rcx, $PROT_RWX
+    linux_syscall3 $LINUX_MPROTECT, %r15, %rbx, $PROT_RWX
     testq %rax, %rax
     js    .Lhwb_err
 
     # Copy len bytes from src -> dst
-    hotplug_copy_bytes %r12, %r13, %r14
+    movq  %r12, %rdi
+    movq  %r13, %rsi
+    movq  %r14, %rdx
+    call  mem_memcpy
 
     # Restore W^X: mprotect(page_start, mprotect_len, PROT_READ|PROT_EXEC)
-    linux_syscall3 $LINUX_MPROTECT, %r15, (%rsp), $PROT_RX
+    linux_syscall3 $LINUX_MPROTECT, %r15, %rbx, $PROT_RX
     testq %rax, %rax
     js    .Lhwb_err
 
@@ -82,14 +69,12 @@ hotplug_write_bytes:
     xorq  %rax, %rax
 
 .Lhwb_err:
-    gas_pop rcx, r15, r14, r13, r12, rbp
+    gas_pop r15, r14, r13, r12, rbx
     ret
 
 # Internal: hotplug_write_jmp14(rdi=slot_addr, rsi=target_fn) -> rax = 0 ok, <0 -errno
 hotplug_write_jmp14:
-    pushq %rbp
-    movq  %rsp, %rbp
-    subq  $16, %rsp
+    subq  $24, %rsp
     # Build 14-byte `jmpq *0(%rip); .quad target_fn` on stack
     movb  $0xff, 0(%rsp)
     movb  $0x25, 1(%rsp)
@@ -99,7 +84,7 @@ hotplug_write_jmp14:
     movq  %rsp, %rsi
     movq  $HP_JMP_LEN, %rdx
     call  hotplug_write_bytes
-    leave
+    addq  $24, %rsp
     ret
 
 # hotplug_hook(rdi=patch, rsi=target_fn, rdx=replacement_fn) -> rax = 0 ok, <0 -errno
@@ -108,8 +93,6 @@ hotplug_write_jmp14:
 .gas_comdat hotplug_hook
 .globl hotplug_hook
 hotplug_hook:
-    pushq %rbp
-    movq  %rsp, %rbp
     gas_push r12, r13, r14
 
     testq %rdi, %rdi
@@ -131,7 +114,10 @@ hotplug_hook:
 
 .Lhh_save_orig:
     movq  %r13, HP_TARGET(%r12)
-    hotplug_copy_bytes %r12, %r13, $HP_JMP_LEN, HP_ORIG
+    leaq  HP_ORIG(%r12), %rdi
+    movq  %r13, %rsi
+    movq  $HP_JMP_LEN, %rdx
+    call  mem_memcpy
 
 .Lhh_do_write:
     movq  %r13, %rdi
@@ -147,7 +133,7 @@ hotplug_hook:
     movq  $EINVAL_NEG, %rax
 
 .Lhh_done:
-    gas_pop r14, r13, r12, rbp
+    gas_pop r14, r13, r12
     ret
 
 # hotplug_restore(rdi=patch) -> rax = 0 ok, <0 -errno
@@ -155,8 +141,6 @@ hotplug_hook:
 .gas_comdat hotplug_restore
 .globl hotplug_restore
 hotplug_restore:
-    pushq %rbp
-    movq  %rsp, %rbp
     pushq %r12
 
     testq %rdi, %rdi
@@ -186,7 +170,7 @@ hotplug_restore:
     movq  $EINVAL_NEG, %rax
 
 .Lhr_done:
-    gas_pop r12, rbp
+    popq  %r12
     ret
 
 # hotplug_is_active(rdi=patch) -> rax = 1 if hooked, 0 otherwise
