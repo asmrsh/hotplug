@@ -10,16 +10,17 @@
 .include "gas-macros/equ.inc"
 .include "gas-macros/elf.inc"
 .include "gas-macros/mmap.inc"
+.include "include/hotplug/hotplug.inc"
 .include "linux/syscall.inc"
 
-gas_equ PROT_, "READ, 1", "WRITE, 2", "EXEC, 4", "RX, 5", "RWX, 7"
+gas_equ PROT_, "RX, 5", "RWX, 7"
 
 .equ PAGE_SIZE,    4096
 .equ PAGE_MASK,    -4096
 .equ EINVAL_NEG,   -22
 
 # HotplugPatch layout (32 bytes):
-gas_equ HP_, "TARGET, 0", "ORIG, 8", "ACTIVE, 24", "JMP_LEN, 14"
+gas_equ HP_, "TARGET, 0", "ORIG, 8", "ACTIVE, 24"
 
 .section .text
 
@@ -82,7 +83,7 @@ hotplug_write_jmp14:
     movq  %rsi, 6(%rsp)
 
     movq  %rsp, %rsi
-    movq  $HP_JMP_LEN, %rdx
+    movq  $HOTPLUG_JMP_LEN, %rdx
     call  hotplug_write_bytes
     addq  $24, %rsp
     ret
@@ -116,7 +117,7 @@ hotplug_hook:
     movq  %r13, HP_TARGET(%r12)
     leaq  HP_ORIG(%r12), %rdi
     movq  %r13, %rsi
-    movq  $HP_JMP_LEN, %rdx
+    movq  $HOTPLUG_JMP_LEN, %rdx
     call  mem_memcpy
 
 .Lhh_do_write:
@@ -154,7 +155,7 @@ hotplug_restore:
     movq  %rdi, %r12
     movq  HP_TARGET(%r12), %rdi
     leaq  HP_ORIG(%r12), %rsi
-    movq  $HP_JMP_LEN, %rdx
+    movq  $HOTPLUG_JMP_LEN, %rdx
     call  hotplug_write_bytes
     testq %rax, %rax
     js    .Lhr_done
@@ -205,16 +206,11 @@ hotplug_lazy_create:
     jae   .Lhlc_fail
     movq  %rax, %r14            # slot_ptr
 
-    # +0..5: callq *8(%rip) -> +14
-    movb  $0xff, 0(%r14)
-    movb  $0x15, 1(%r14)
-    movl  $0x00000008, 2(%r14)
-    # +6..13: 8-byte NOP
-    movb  $0x0f, 6(%r14)
-    movb  $0x1f, 7(%r14)
-    movb  $0x84, 8(%r14)
-    movb  $0x00, 9(%r14)
-    movl  $0x00000000, 10(%r14)
+    # Copy the 14-byte prefix with two overlapping qwords.
+    movq  .Llazy_prefix(%rip), %rax
+    movq  %rax, (%r14)
+    movq  .Llazy_prefix+6(%rip), %rax
+    movq  %rax, 6(%r14)
     # +14: hotplug_lazy_trampoline
     leaq  hotplug_lazy_trampoline(%rip), %rax
     movq  %rax, 14(%r14)
@@ -239,6 +235,10 @@ hotplug_lazy_create:
 .Lhlc_done:
     gas_pop r14, r13, r12, rbp
     ret
+
+.pushsection .rodata.hotplug_lazy_create,"aG",@progbits,hotplug_lazy_create,comdat
+    HOTPLUG_LAZY_SLOT .Llazy_prefix
+.popsection
 
 # hotplug_lazy_destroy(rdi=slot_ptr) -> rax = 0 ok, <0 -errno
 .gas_comdat hotplug_lazy_destroy

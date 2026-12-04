@@ -14,14 +14,17 @@ gas_equ HOTPLUG_, "PATCH_SIZE, 32", "JMP_LEN, 14"
 # First call invokes resolver(ctx) -> real_fn_addr, patches the 14-byte entry
 # in-place to `jmpq *0(%rip); .quad real_fn_addr`, and tail-calls real_fn_addr
 # with all argument registers preserved. Subsequent calls jump directly.
-.macro HOTPLUG_LAZY_SLOT name, resolver_fn, ctx_val
+# Pass only the label to emit the 14-byte prefix for a dynamic slot.
+.macro HOTPLUG_LAZY_SLOT name, resolver_fn=, ctx_val=
 .p2align 4
 \name:
-    .byte 0xff, 0x15, 0x08, 0x00, 0x00, 0x00        # callq *8(%rip) -> +14
-    gas_nop8  # 8-byte NOP
+    .byte 0xff, 0x15, 0x08, 0x00, 0x00, 0x00  # callq *8(%rip)
+    gas_nop8
+    .ifnb \resolver_fn
     .quad hotplug_lazy_trampoline                   # +14
     .quad \resolver_fn                              # +22
     .quad \ctx_val                                  # +30
+    .endif
 .endm
 
 # API (Linux x86_64 System V ABI):
