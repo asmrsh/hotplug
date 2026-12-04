@@ -18,6 +18,7 @@ description = "Pure x86_64 GAS assembly seamless hot-reload & on-demand lazy-mat
 gas-macros = "0.1.9"
 
 [reuse]
+code_fingerprints = true
 constant_prefixes = ["HOTPLUG_"]
 split_local_sections = true
 bundle = true
