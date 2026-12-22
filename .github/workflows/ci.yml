@@ -13,11 +13,20 @@ jobs:
       - uses: asmrsh/setup-asmr@354fedaac97ec98f6966ea189d4ca3938333585a # v1.0.0
         with:
           sync: true
+      # The release declares mem 0.3.1; the test links the same include-only library.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: asmrsh/mem
+          ref: 22b03f040595e3fe5a07c69f8f5813ea79542bd4 # v0.3.1
+          path: test-deps/mem
+          persist-credentials: false
       - name: Build & Test
         run: |
           asmr build
           as -I include -I .asmr/include tests/test_hotplug.s -o build/test_hotplug.o
-          ld build/test_hotplug.o build/libhotplug.a -o build/test_hotplug
+          printf '%s\n' '.include "mem/mem.inc"' > build/test_mem.s
+          as -I include -I .asmr/include -I test-deps/mem/include build/test_mem.s -o build/test_mem.o
+          ld build/test_hotplug.o build/libhotplug.a build/test_mem.o -o build/test_hotplug
           ./build/test_hotplug
       - name: Safety & Style Check
         run: |
