@@ -22,6 +22,10 @@ gas_equ PROT_, "RX, 5", "RWX, 7"
 # HotplugPatch layout (32 bytes):
 gas_equ HP_, "TARGET, 0", "ORIG, 8", "ACTIVE, 24"
 
+.pushsection .rodata.hotplug_lazy_create,"aG",@progbits,hotplug_lazy_create,comdat
+    HOTPLUG_LAZY_SLOT .Llazy_prefix
+.popsection
+
 .section .text
 
 # Internal: hotplug_sync_icache() — serialize instruction fetch after self-modifying write
@@ -234,10 +238,6 @@ hotplug_lazy_create:
 .Lhlc_done:
     gas_pop r14, r13, r12, rbp
     ret
-
-.pushsection .rodata.hotplug_lazy_create,"aG",@progbits,hotplug_lazy_create,comdat
-    HOTPLUG_LAZY_SLOT .Llazy_prefix
-.popsection
 
 # hotplug_lazy_destroy(rdi=slot_ptr) -> rax = 0 ok, <0 -errno
 .gas_comdat hotplug_lazy_destroy
