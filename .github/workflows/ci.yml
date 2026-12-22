@@ -22,13 +22,23 @@ jobs:
           persist-credentials: false
       - name: Build & Test
         run: |
+          mv test-deps/mem "$RUNNER_TEMP/hotplug-mem"
+          rmdir test-deps
           asmr build
           as -I include -I .asmr/include tests/test_hotplug.s -o build/test_hotplug.o
           printf '%s\n' '.include "mem/mem.inc"' > build/test_mem.s
-          as -I include -I .asmr/include -I test-deps/mem/include build/test_mem.s -o build/test_mem.o
+          as -I include -I .asmr/include -I "$RUNNER_TEMP/hotplug-mem/include" build/test_mem.s -o build/test_mem.o
           ld build/test_hotplug.o build/libhotplug.a build/test_mem.o -o build/test_hotplug
           ./build/test_hotplug
       - name: Safety & Style Check
         run: |
-          asff check
+          # The standalone test program uses _start, not the library's hotplug_ namespace.
+          asff check -e '(^|/)tests/'
           asff format --check
+          lint_dir=$(mktemp -d)
+          cp tests/test_hotplug.s "$lint_dir/"
+          ln -s "$PWD/include/hotplug" "$lint_dir/hotplug"
+          ln -s "$PWD/include/gas-macros" "$lint_dir/gas-macros"
+          ln -s "$PWD/include/asmr-reuse" "$lint_dir/asmr-reuse"
+          cd "$lint_dir"
+          asff check test_hotplug.s
