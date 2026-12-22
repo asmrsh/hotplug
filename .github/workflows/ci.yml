@@ -33,12 +33,17 @@ jobs:
       - name: Safety & Style Check
         run: |
           # The standalone test program uses _start, not the library's hotplug_ namespace.
-          asff check -e '(^|/)tests/'
+          asff check src
+          asff check include
+          asff check api.inc
           asff format --check
           lint_dir=$(mktemp -d)
           cp tests/test_hotplug.s "$lint_dir/"
           ln -s "$PWD/include/hotplug" "$lint_dir/hotplug"
-          ln -s "$PWD/include/gas-macros" "$lint_dir/gas-macros"
-          ln -s "$PWD/include/asmr-reuse" "$lint_dir/asmr-reuse"
+          for dependency in gas-macros asmr-reuse linux; do
+            source="$PWD/include/$dependency"
+            if [ ! -d "$source" ]; then source="$PWD/.asmr/include/$dependency"; fi
+            ln -s "$source" "$lint_dir/$dependency"
+          done
           cd "$lint_dir"
           asff check test_hotplug.s
